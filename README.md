@@ -12,8 +12,11 @@ Installers are published on the
 
 | Platform | File |
 | --- | --- |
-| macOS | `Guitar Book_*.dmg` (architecture in the filename) |
-| Windows | NSIS `.exe` or MSI installer from the same release |
+| macOS (Apple Silicon) | `Guitar.Book_*_aarch64.dmg` |
+| Windows | `Guitar.Book_*-setup.exe` or `Guitar.Book_*_en-US.msi` |
+
+Intel Mac users can build locally with `./scripts/build-macos.sh`, which produces
+`Guitar Book_*_x64.dmg` on an Intel machine.
 
 GitHub Actions builds both platforms on every push to `main` and on version
 tags (`v*`). Tag a release (for example `v2.0.0`) to publish downloadable
