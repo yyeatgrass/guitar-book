@@ -5,6 +5,8 @@ piano sheets, then keeps downloads organized in a local library.
 
 Built with React, TypeScript, and Rust.
 
+中文说明见下方 [中文指南](#中文指南吉他书)。
+
 ## Download
 
 Installers are published on the
@@ -43,8 +45,9 @@ each source's copyright, purchase, and access terms.
 
 ### macOS
 
-1. Download the latest `Guitar Book_*.dmg` from
-   [Releases](https://github.com/yyeatgrass/guitar-book/releases).
+1. Download the latest macOS `.dmg` from
+   [Releases](https://github.com/yyeatgrass/guitar-book/releases)
+   (Apple Silicon builds are published as `*_aarch64.dmg`).
 2. Open the disk image and drag **Guitar Book** into Applications.
 3. Open the app from Applications (or Spotlight).
 
@@ -128,6 +131,114 @@ again. Click **Refresh** if files were added, moved, or removed outside the app.
 
 Some websites provide an interactive viewer rather than downloadable files. In
 that case, use **View Source**; the app will not bypass logins, paywalls, or DRM.
+
+---
+
+## 中文指南（吉他书）
+
+**Guitar Book（吉他书）** 是一款适用于 macOS 与 Windows 的轻量桌面应用，用于搜索吉他谱 / 钢琴谱，并把下载内容整理到本地曲库。
+
+基于 React、TypeScript 与 Rust（Tauri 2）构建。
+
+### 下载安装包
+
+安装包发布在
+[GitHub Releases](https://github.com/yyeatgrass/guitar-book/releases)。
+
+| 平台 | 文件 |
+| --- | --- |
+| macOS（Apple Silicon） | `Guitar.Book_*_aarch64.dmg` |
+| Windows | `Guitar.Book_*-setup.exe` 或 `Guitar.Book_*_en-US.msi` |
+
+Intel Mac 可在本机执行 `./scripts/build-macos.sh`，会生成
+`Guitar Book_*_x64.dmg`。
+
+### 功能概览
+
+- 支持歌曲名模糊搜索，艺人名可选
+- 可选择吉他谱或钢琴谱
+- 多来源目录：简谱之家、吉他派、Chordie、Ultimate Guitar、Songsterr、Wikimedia Commons
+- 通过百度、搜狗、360、Google、Yahoo、Bing 扩大中文与国际网页发现范围
+- 结果按来源混合排列，避免单一网站占满整页
+- 仅显示实际匹配的页面，空来源不会插入占位项
+- **View Source** 打开原始网页
+- 当存在可直接保存的 PDF / 图片 / MusicXML / Guitar Pro 文件时显示 **Download**
+- 每次下载都会放入带来源标注的独立歌曲子文件夹
+- 可自定义本地曲库目录
+- 支持展开多页曲谱文件夹，并提供打开文件 / 打开文件夹操作
+
+本应用不会绕过登录、付费墙、DRM 或其他访问限制。请遵守各来源网站的版权、购买与访问条款。
+
+### 安装应用
+
+#### macOS
+
+1. 从 [Releases](https://github.com/yyeatgrass/guitar-book/releases) 下载最新的 macOS `.dmg`
+   （Apple Silicon 构建文件名一般为 `*_aarch64.dmg`）。
+2. 打开磁盘镜像，将 **Guitar Book** 拖入「应用程序」。
+3. 从「应用程序」或 Spotlight 打开应用。
+
+发布版未签名。若 macOS 提示无法打开，请对应用按住 Control 再点击，选择
+**打开**，并再次确认 **打开**。
+
+#### Windows
+
+1. 从 [Releases](https://github.com/yyeatgrass/guitar-book/releases) 下载 `.exe` 或 `.msi` 安装包。
+2. 运行安装程序并按提示完成安装。
+3. 若窗口为空白，请安装 Microsoft WebView2 Runtime。
+
+### 使用指南
+
+#### 1. 选择下载保存位置
+
+默认曲库目录为 `Downloads/Guitar Book`。若要更换位置：
+
+1. 点击 **Choose Library Folder…**。
+2. 选择或新建文件夹。
+3. 确认后，之后的下载都会保存到该目录。
+
+随时可点击 **Open Folder**，在 Finder 或文件资源管理器中打开该目录。
+
+#### 2. 搜索曲谱
+
+1. 在 **Song name** 中输入歌曲名。
+2. 可选在 **Artist** 中输入演唱者或作曲者（同名歌曲时很有用）。
+3. 在 **Sheet type** 下选择 **Guitar**（吉他）或 **Piano**（钢琴）。
+4. 点击 **Search Sheets**，或按 Enter。
+
+搜索支持中英文歌名，并容忍少量拼写误差。每次查询都会在多个目录与搜索引擎中检查，包括简谱之家、吉他派、Chordie、Ultimate Guitar、Songsterr、Wikimedia Commons、Google、百度、搜狗、360、Yahoo 与 Bing。搜索前请先选好吉他或钢琴。
+
+搜索过程中，状态栏可能会提示正在检查网络来源。部分引擎若出现验证码或需要 JavaScript，返回结果可能较少。若没有结果，可尝试官方曲名、去掉标点，或补上艺人名。
+
+#### 3. 使用搜索结果
+
+- **View Source**：打开原始网页，建议对每个结果都先查看曲谱内容与来源条款。
+- **Download**：仅在来源提供可直接保存的支持格式文件时出现（或简谱之家可提取图片时）。
+- Chordie、Ultimate Guitar、Songsterr 等互动站通常只能 **View Source**。
+- 下载完成后按钮会变为 **Downloaded**，并加入 **My Library**。
+- **Google Images** 与 **Baidu Images / 百度图片** 会在浏览器中打开更广泛的图片搜索。手动保存图片前，请先核对来源页面及其使用权限。
+
+每次下载都会建立独立的来源标注文件夹，例如 `Wonderful Tonight — Chordie`。若再次下载同名结果，会创建 `Wonderful Tonight — Chordie (2)`，而不会把页面混进第一次下载的文件夹。
+
+#### 4. 管理我的曲库（My Library）
+
+1. 点击 **Show My Library**。
+2. 使用 **Search your library** 筛选已下载文件夹。
+3. 点击箭头或歌曲标题，展开该下载中的全部页面。
+4. 点击某页旁的 **Open** 打开查看。
+5. 点击 **Open Folder** 显示该次下载的全部文件。
+6. 点击 **Delete** 删除整个下载文件夹及其文件。
+
+点击 **Search Results** 可返回当前搜索结果列表，无需重新搜索。若在应用外增删或移动了文件，点击 **Refresh** 刷新。
+
+#### 支持下载的文件类型
+
+- PDF
+- MusicXML（`.musicxml`、`.xml`、`.mxl`）
+- Guitar Pro（`.gp`、`.gp3`、`.gp4`、`.gp5`、`.gpx`）
+- 图片（`.png`、`.jpg`、`.jpeg`、`.webp`）
+
+部分网站只提供在线互动查看器，没有可直接下载的文件。此时请使用 **View Source**；应用不会绕过登录、付费墙或 DRM。
 
 ## Development requirements
 
