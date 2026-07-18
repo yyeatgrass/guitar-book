@@ -14,11 +14,12 @@ Installers are published on the
 
 | Platform | File |
 | --- | --- |
-| macOS (Apple Silicon) | `Guitar.Book_*_aarch64.dmg` |
+| macOS Apple Silicon (M1/M2/M3/M4) | `Guitar.Book_*_aarch64.dmg` |
+| macOS Intel | `Guitar.Book_*_x64.dmg` |
 | Windows | `Guitar.Book_*-setup.exe` or `Guitar.Book_*_en-US.msi` |
 
-Intel Mac users can build locally with `./scripts/build-macos.sh`, which produces
-`Guitar Book_*_x64.dmg` on an Intel machine.
+If macOS says the app is “not supported on this Mac”, you downloaded the wrong
+CPU build — Intel Macs need `*_x64.dmg`, Apple Silicon needs `*_aarch64.dmg`.
 
 GitHub Actions builds both platforms on every push to `main` and on version
 tags (`v*`). Tag a release (for example `v2.0.0`) to publish downloadable
@@ -45,9 +46,9 @@ each source's copyright, purchase, and access terms.
 
 ### macOS
 
-1. Download the latest macOS `.dmg` from
-   [Releases](https://github.com/yyeatgrass/guitar-book/releases)
-   (Apple Silicon builds are published as `*_aarch64.dmg`).
+1. Download the macOS `.dmg` that matches your Mac from
+   [Releases](https://github.com/yyeatgrass/guitar-book/releases):
+   Apple Silicon → `*_aarch64.dmg`, Intel → `*_x64.dmg`.
 2. Open the disk image and drag **Guitar Book** into Applications.
 3. Open the app from Applications (or Spotlight).
 
@@ -147,11 +148,12 @@ that case, use **View Source**; the app will not bypass logins, paywalls, or DRM
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS（Apple Silicon） | `Guitar.Book_*_aarch64.dmg` |
+| macOS Apple Silicon（M1/M2/M3/M4） | `Guitar.Book_*_aarch64.dmg` |
+| macOS Intel | `Guitar.Book_*_x64.dmg` |
 | Windows | `Guitar.Book_*-setup.exe` 或 `Guitar.Book_*_en-US.msi` |
 
-Intel Mac 可在本机执行 `./scripts/build-macos.sh`，会生成
-`Guitar Book_*_x64.dmg`。
+若提示「无法打开，因为此 Mac 不支持该应用程序」，说明下载了错误的 CPU 版本：
+Intel Mac 请用 `*_x64.dmg`，Apple Silicon 请用 `*_aarch64.dmg`。
 
 ### 功能概览
 
@@ -173,8 +175,8 @@ Intel Mac 可在本机执行 `./scripts/build-macos.sh`，会生成
 
 #### macOS
 
-1. 从 [Releases](https://github.com/yyeatgrass/guitar-book/releases) 下载最新的 macOS `.dmg`
-   （Apple Silicon 构建文件名一般为 `*_aarch64.dmg`）。
+1. 从 [Releases](https://github.com/yyeatgrass/guitar-book/releases) 下载与你的 Mac 匹配的 `.dmg`：
+   Apple Silicon 用 `*_aarch64.dmg`，Intel 用 `*_x64.dmg`。
 2. 打开磁盘镜像，将 **Guitar Book** 拖入「应用程序」。
 3. 从「应用程序」或 Spotlight 打开应用。
 

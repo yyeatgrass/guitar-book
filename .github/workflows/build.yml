@@ -17,9 +17,17 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            artifact: macOS
+            artifact: macOS-arm64
+            rust_target: aarch64-apple-darwin
+            tauri_args: --target aarch64-apple-darwin
+          - os: macos-latest
+            artifact: macOS-x64
+            rust_target: x86_64-apple-darwin
+            tauri_args: --target x86_64-apple-darwin
           - os: windows-latest
             artifact: Windows
+            rust_target: ""
+            tauri_args: ""
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -31,19 +39,28 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
 
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ matrix.artifact }}
 
       - name: Install frontend dependencies
         run: npm ci
 
       - name: Run sanity suite
+        # Full suite once per OS family; skip the second macOS arch matrix entry.
+        if: matrix.artifact != 'macOS-x64'
         run: npm run sanity
 
+      - name: Build frontend for macOS x64 matrix
+        if: matrix.artifact == 'macOS-x64'
+        run: npm run build
+
       - name: Build installer
-        run: npm run tauri build
+        run: npm run tauri build -- ${{ matrix.tauri_args }}
 
       - name: Upload macOS bundles
         if: runner.os == 'macOS'
@@ -51,8 +68,8 @@ jobs:
         with:
           name: Guitar-Book-${{ matrix.artifact }}
           path: |
+            src-tauri/target/*/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/dmg/*.dmg
-            src-tauri/target/release/bundle/macos/*.app
 
       - name: Upload Windows installers
         if: runner.os == 'Windows'
@@ -80,7 +97,7 @@ jobs:
           mkdir -p release-assets
           find dist -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -print -exec cp {} release-assets/ \;
           ls -lah release-assets
-          test "$(find release-assets -type f | wc -l)" -ge 1
+          test "$(find release-assets -type f | wc -l)" -ge 2
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -94,7 +111,9 @@ jobs:
 
             ### Install
 
-            - **macOS:** open the `.dmg`, drag **Guitar Book** into Applications, then open it. If Gatekeeper blocks the unsigned build, Control-click → **Open**.
+            - **macOS Apple Silicon (M1/M2/M3/M4):** download `*_aarch64.dmg`
+            - **macOS Intel:** download `*_x64.dmg`
+            - Open the `.dmg`, drag **Guitar Book** into Applications, then open it. If Gatekeeper blocks the unsigned build, Control-click → **Open**.
             - **Windows:** run the `.exe` or `.msi` installer. Install WebView2 if the window is blank.
 
             ### Notes
