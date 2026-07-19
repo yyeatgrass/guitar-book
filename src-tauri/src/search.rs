@@ -216,6 +216,7 @@ pub fn parse_jianpujia_results(html: &str, song: &str, instrument: &str) -> Vec<
                 page_url: page_url.clone(),
                 format: None,
                 download_kind: Some(format!("jianpujia-{instrument}")),
+                alternate_download_urls: None,
                 download_url: Some(page_url),
             })
         })
@@ -259,6 +260,7 @@ fn parse_chordie_results(html: &str, song: &str) -> Vec<SearchResult> {
                 page_url: page_url.to_string(),
                 format: None,
                 download_kind: None,
+                alternate_download_urls: None,
                 download_url: None,
             })
         })
@@ -341,6 +343,7 @@ fn make_web_result(
         page_url,
         format: format.map(str::to_string),
         download_kind,
+        alternate_download_urls: None,
         download_url,
     })
 }
@@ -747,6 +750,7 @@ pub fn parse_ultimate_guitar_results(html: &str, song: &str) -> Vec<SearchResult
             page_url,
             format: None,
             download_kind: None,
+            alternate_download_urls: None,
             download_url: None,
         });
         if results.len() >= 10 {
@@ -852,6 +856,7 @@ pub fn parse_jitapai_results(html: &str, song: &str) -> Vec<SearchResult> {
             page_url,
             format: None,
             download_kind: None,
+            alternate_download_urls: None,
             download_url: None,
         });
         if results.len() >= 10 {
@@ -911,6 +916,7 @@ pub fn parse_songsterr_results(json: &str, song: &str, instrument: &str) -> Vec<
             page_url,
             format: None,
             download_kind: None,
+            alternate_download_urls: None,
             download_url: None,
         });
         if results.len() >= 10 {
@@ -1222,6 +1228,7 @@ async fn search_commons(
                 page_url,
                 format: Some(format.into()),
                 download_kind: Some("direct".into()),
+                alternate_download_urls: None,
                 download_url: Some(download_url),
             })
         })

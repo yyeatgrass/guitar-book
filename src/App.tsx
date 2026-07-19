@@ -9,11 +9,48 @@ import { SearchSidebar } from "./components/SearchSidebar";
 import type {
   DownloadProgress,
   DownloadState,
+  ImageSearchHit,
   Instrument,
   LibrarySong,
+  LibrarySource,
   SearchResult,
 } from "./types";
+import {
+  imageDownloadCandidates,
+  openUrlForImage,
+  sourceLabelForImage,
+} from "./imageSource";
+import { librarySourceForDownload } from "./libraryMatch";
 import "./styles.css";
+
+function imageHitToResult(hit: ImageSearchHit): SearchResult {
+  const candidates = imageDownloadCandidates(hit);
+  const downloadUrl = candidates[0] || hit.thumbnailUrl || hit.imageUrl;
+  const alternateDownloadUrls = candidates.slice(1);
+  const extension = downloadUrl
+    .split("?")[0]
+    ?.split(".")
+    .pop()
+    ?.toLowerCase();
+  const format =
+    extension && ["png", "jpg", "jpeg", "webp", "gif", "pdf"].includes(extension)
+      ? extension === "pdf"
+        ? "PDF"
+        : "Image"
+      : "Image";
+  return {
+    id: hit.id,
+    title: hit.title,
+    detail: `Image preview · ${hit.provider}`,
+    sourceName: sourceLabelForImage(hit),
+    pageUrl: hit.pageUrl || downloadUrl,
+    format,
+    downloadKind: "direct",
+    downloadUrl,
+    alternateDownloadUrls:
+      alternateDownloadUrls.length > 0 ? alternateDownloadUrls : undefined,
+  };
+}
 
 export default function App() {
   const [song, setSong] = useState("");
@@ -27,6 +64,10 @@ export default function App() {
   const [songs, setSongs] = useState<LibrarySong[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [warning, setWarning] = useState<string>();
+  const [imageGoogle, setImageGoogle] = useState<ImageSearchHit[]>([]);
+  const [imageBaidu, setImageBaidu] = useState<ImageSearchHit[]>([]);
+  const [imagesLoading, setImagesLoading] = useState(false);
+  const [imagesWarning, setImagesWarning] = useState<string>();
   const [mode, setMode] = useState<"library" | "results">("library");
   const [searching, setSearching] = useState(false);
   const [libraryLoading, setLibraryLoading] = useState(true);
@@ -35,17 +76,20 @@ export default function App() {
     Record<string, DownloadState>
   >({});
 
-  const refreshLibrary = useCallback(async (root = libraryRoot) => {
-    if (!root) return;
-    setLibraryLoading(true);
-    try {
-      setSongs(await api.scanLibrary(root));
-    } catch (reason) {
-      setError(String(reason));
-    } finally {
-      setLibraryLoading(false);
-    }
-  }, [libraryRoot]);
+  const refreshLibrary = useCallback(
+    async (root = libraryRoot, options?: { quiet?: boolean }) => {
+      if (!root) return;
+      if (!options?.quiet) setLibraryLoading(true);
+      try {
+        setSongs(await api.scanLibrary(root));
+      } catch (reason) {
+        setError(String(reason));
+      } finally {
+        if (!options?.quiet) setLibraryLoading(false);
+      }
+    },
+    [libraryRoot],
+  );
 
   useEffect(() => {
     api
@@ -74,6 +118,50 @@ export default function App() {
     return () => unlisten?.();
   }, []);
 
+  useEffect(() => {
+    if (!searchedSong || songs.length === 0) return;
+    const markables: Array<{ id: string; sourceName: string }> = [
+      ...results.map((result) => ({
+        id: result.id,
+        sourceName: result.sourceName,
+      })),
+      ...[...imageGoogle, ...imageBaidu].map((hit) => ({
+        id: hit.id,
+        sourceName: sourceLabelForImage(hit),
+      })),
+    ];
+    if (markables.length === 0) return;
+
+    setDownloadStates((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const item of markables) {
+        if (next[item.id]?.status === "finished") continue;
+        if (next[item.id]?.status === "downloading") continue;
+        const match = librarySourceForDownload(
+          songs,
+          searchedSong,
+          searchedArtist,
+          item.sourceName,
+        );
+        if (!match) continue;
+        next[item.id] = {
+          status: "finished",
+          directoryPath: match.source.directoryPath,
+        };
+        changed = true;
+      }
+      return changed ? next : current;
+    });
+  }, [
+    songs,
+    results,
+    imageGoogle,
+    imageBaidu,
+    searchedSong,
+    searchedArtist,
+  ]);
+
   const search = async () => {
     if (!song.trim()) return;
     const currentSong = song.trim();
@@ -84,15 +172,45 @@ export default function App() {
     setSearchedInstrument(currentInstrument);
     setMode("results");
     setSearching(true);
+    setImagesLoading(true);
     setWarning(undefined);
+    setImagesWarning(undefined);
     setResults([]);
+    setImageGoogle([]);
+    setImageBaidu([]);
+    setDownloadStates({});
     setError(undefined);
+    const sheetsPromise = api.search(
+      currentSong,
+      currentArtist,
+      currentInstrument,
+    );
+    const googleImagesPromise = api
+      .searchGoogleImages(currentSong, currentArtist, currentInstrument)
+      .then((hits) => {
+        setImageGoogle(hits);
+      })
+      .catch((reason) => {
+        setImagesWarning((current) =>
+          [current, `Google Images: ${String(reason)}`]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      });
+    const baiduImagesPromise = api
+      .searchBaiduImages(currentSong, currentArtist, currentInstrument)
+      .then((hits) => {
+        setImageBaidu(hits);
+      })
+      .catch((reason) => {
+        setImagesWarning((current) =>
+          [current, `Baidu Images: ${String(reason)}`]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      });
     try {
-      const response = await api.search(
-        currentSong,
-        currentArtist,
-        currentInstrument,
-      );
+      const response = await sheetsPromise;
       setResults(response.results);
       setWarning(response.warning);
     } catch (reason) {
@@ -100,6 +218,8 @@ export default function App() {
     } finally {
       setSearching(false);
     }
+    await Promise.allSettled([googleImagesPromise, baiduImagesPromise]);
+    setImagesLoading(false);
   };
 
   const chooseLibrary = async () => {
@@ -153,10 +273,50 @@ export default function App() {
       return;
     }
     try {
-      await api.deleteSong(libraryRoot, librarySong.directoryPath);
+      const paths = librarySong.directoryPath
+        ? [librarySong.directoryPath]
+        : librarySong.sources.map((source) => source.directoryPath);
+      await api.deleteSong(libraryRoot, paths);
       await refreshLibrary();
     } catch (reason) {
       setError(String(reason));
+    }
+  };
+
+  const deleteSource = async (
+    librarySong: LibrarySong,
+    source: LibrarySource,
+  ) => {
+    if (
+      !window.confirm(
+        `Delete “${source.name}” under “${librarySong.title}”?`,
+      )
+    ) {
+      return;
+    }
+    // Keep the song row expanded: update in place, then quiet-refresh from disk.
+    setSongs((current) =>
+      current.flatMap((song) => {
+        if (song.id !== librarySong.id) return [song];
+        const sources = song.sources.filter(
+          (entry) => entry.directoryPath !== source.directoryPath,
+        );
+        if (sources.length === 0) return [];
+        return [
+          {
+            ...song,
+            sources,
+            files: sources.flatMap((entry) => entry.files),
+          },
+        ];
+      }),
+    );
+    try {
+      await api.deleteSong(libraryRoot, [source.directoryPath]);
+      await refreshLibrary(libraryRoot, { quiet: true });
+    } catch (reason) {
+      setError(String(reason));
+      await refreshLibrary(libraryRoot, { quiet: true });
     }
   };
 
@@ -235,8 +395,14 @@ export default function App() {
             warning={warning}
             searching={searching}
             downloadStates={downloadStates}
+            imageGoogle={imageGoogle}
+            imageBaidu={imageBaidu}
+            imagesLoading={imagesLoading}
+            imagesWarning={imagesWarning}
             onViewSource={(result) => void openExternalUrl(result.pageUrl)}
             onDownload={download}
+            onOpenImage={(hit) => void openExternalUrl(openUrlForImage(hit))}
+            onDownloadImage={(hit) => void download(imageHitToResult(hit))}
             onSearchGoogle={() => openImageSearch("google")}
             onSearchBaidu={() => openImageSearch("baidu")}
           />
@@ -250,6 +416,7 @@ export default function App() {
             onRefresh={() => void refreshLibrary()}
             onOpenPath={(path) => void openLocalPath(path)}
             onDeleteSong={deleteSong}
+            onDeleteSource={deleteSource}
           />
         )}
       </section>

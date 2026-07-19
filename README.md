@@ -35,9 +35,9 @@ assets automatically.
 - Only actual matching pages are displayed; empty sources add no placeholders
 - View Source opens the original website
 - Download appears for direct PDF/image/MusicXML/Guitar Pro files
-- Every download gets a separate source-labelled song subfolder
+- Downloads use a song → source folder hierarchy
 - Configurable local library directory
-- Expandable multi-page song folders with Open and Finder actions
+- Expandable song folders with per-source subfolders and Open actions
 
 The app does not bypass logins, paywalls, DRM, or other access controls. Check
 each source's copyright, purchase, and access terms.
@@ -106,19 +106,28 @@ or add the artist.
   for the current song and instrument in your browser. Review the source page
   and its usage rights before saving an image manually.
 
-Each download receives a separate source-labelled folder, for example
-`Wonderful Tonight — Chordie`. Downloading another result with the same name
-creates `Wonderful Tonight — Chordie (2)` instead of mixing its pages with the
-first download.
+Downloads are organized as `Song / source / Sheet…`, for example:
+
+```text
+Guitar Book/
+  Wonderful Tonight — Eric Clapton/
+    Chordie/
+      Sheet.pdf
+    www.jianpu.cn/
+      Sheet.png
+```
+
+The same song+source is not downloaded again. Older flat folders like
+`Song — source` still appear in the library, grouped under the song title.
 
 ### 4. Manage My Library
 
 1. Click **Show My Library**.
 2. Use **Search your library** to filter downloaded folders.
-3. Click the arrow or song title to show all pages.
+3. Click the arrow or song title to show each source subfolder and its pages.
 4. Click **Open** beside a page to view it.
-5. Click **Open Folder** to reveal all files for that download.
-6. Click **Delete** to remove the complete download folder and its files.
+5. Click **Open Folder** to reveal the song folder (or a source with **Open**).
+6. Click **Delete** to remove the song and all of its source subfolders.
 
 Use **Search Results** to return to the current result list without searching
 again. Click **Refresh** if files were added, moved, or removed outside the app.
@@ -220,16 +229,27 @@ Intel Mac 请用 `*_x64.dmg`，Apple Silicon 请用 `*_aarch64.dmg`。
 - 下载完成后按钮会变为 **Downloaded**，并加入 **My Library**。
 - **Google Images** 与 **Baidu Images / 百度图片** 会在浏览器中打开更广泛的图片搜索。手动保存图片前，请先核对来源页面及其使用权限。
 
-每次下载都会建立独立的来源标注文件夹，例如 `Wonderful Tonight — Chordie`。若再次下载同名结果，会创建 `Wonderful Tonight — Chordie (2)`，而不会把页面混进第一次下载的文件夹。
+下载按 `歌曲 / 来源 / 曲谱文件` 分层存放，例如：
+
+```text
+Guitar Book/
+  Wonderful Tonight — Eric Clapton/
+    Chordie/
+      Sheet.pdf
+    www.jianpu.cn/
+      Sheet.png
+```
+
+同一歌曲同一来源不会重复下载。旧的扁平文件夹（如 `歌曲 — 来源`）仍会显示在曲库中，并按歌名归组。
 
 #### 4. 管理我的曲库（My Library）
 
 1. 点击 **Show My Library**。
 2. 使用 **Search your library** 筛选已下载文件夹。
-3. 点击箭头或歌曲标题，展开该下载中的全部页面。
+3. 点击箭头或歌曲标题，展开各来源子文件夹及其页面。
 4. 点击某页旁的 **Open** 打开查看。
-5. 点击 **Open Folder** 显示该次下载的全部文件。
-6. 点击 **Delete** 删除整个下载文件夹及其文件。
+5. 点击 **Open Folder** 打开歌曲文件夹（或用来源旁的 **Open** 打开该来源）。
+6. 点击 **Delete** 删除该歌曲及其全部来源子文件夹。
 
 点击 **Search Results** 可返回当前搜索结果列表，无需重新搜索。若在应用外增删或移动了文件，点击 **Refresh** 刷新。
 

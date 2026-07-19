@@ -1,5 +1,8 @@
 use crate::{
-    library::{new_download_directory, unique_path},
+    library::{
+        existing_download_directories, new_download_directory, sheet_files_in_directory,
+        unique_path,
+    },
     models::{DownloadOutcome, DownloadProgress, SearchResult},
 };
 use reqwest::Client;
@@ -9,7 +12,8 @@ use tauri::Emitter;
 use url::Url;
 
 const MAX_FILE_SIZE: u64 = 100 * 1024 * 1024;
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) GuitarBook/2.0";
+const USER_AGENT: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 GuitarBook/2.0";
 
 #[tauri::command]
 pub async fn download_sheet(
@@ -19,6 +23,20 @@ pub async fn download_sheet(
     artist: String,
     library_root: String,
 ) -> Result<DownloadOutcome, String> {
+    let library_root = Path::new(&library_root);
+    if let Some(existing) =
+        existing_download_directories(library_root, &song, &artist, &result.source_name)
+            .into_iter()
+            .find(|directory| !sheet_files_in_directory(directory).is_empty())
+    {
+        let saved_files = sheet_files_in_directory(&existing);
+        return Ok(DownloadOutcome {
+            directory_path: existing.to_string_lossy().into_owned(),
+            saved_files,
+            already_downloaded: true,
+        });
+    }
+
     let client = Client::builder()
         .user_agent(USER_AGENT)
         .redirect(reqwest::redirect::Policy::limited(5))
@@ -31,38 +49,19 @@ pub async fn download_sheet(
         return Err("No downloadable sheet files were found on this page.".into());
     }
 
-    let directory = new_download_directory(
-        Path::new(&library_root),
-        &song,
-        &artist,
-        &result.source_name,
-    )?;
+    let directory =
+        new_download_directory(library_root, &song, &artist, &result.source_name)?;
+    let referer = download_referer(&result);
     let mut saved_files = Vec::new();
     for (index, asset_url) in assets.iter().enumerate() {
-        let response = client
-            .get(asset_url.clone())
-            .send()
-            .await
-            .map_err(|error| error.to_string())?
-            .error_for_status()
-            .map_err(|error| error.to_string())?;
-        if response
-            .content_length()
-            .is_some_and(|length| length > MAX_FILE_SIZE)
-        {
-            return Err("A sheet file exceeded the 100 MB limit.".into());
-        }
-        let content_type = response
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_string);
-        let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+        let candidates = download_candidates_for_asset(&result, asset_url);
+        let (bytes, content_type, used_url) =
+            fetch_first_working_asset(&client, &candidates, referer.as_deref()).await?;
         if bytes.len() as u64 > MAX_FILE_SIZE {
             return Err("A sheet file exceeded the 100 MB limit.".into());
         }
 
-        let extension = asset_extension(asset_url, content_type.as_deref());
+        let extension = asset_extension(&used_url, content_type.as_deref());
         let filename = if assets.len() == 1 {
             format!("Sheet.{extension}")
         } else {
@@ -84,7 +83,150 @@ pub async fn download_sheet(
     Ok(DownloadOutcome {
         directory_path: directory.to_string_lossy().into_owned(),
         saved_files,
+        already_downloaded: false,
     })
+}
+
+fn download_referer(result: &SearchResult) -> Option<String> {
+    let download_host = result
+        .download_url
+        .as_deref()
+        .and_then(|url| Url::parse(url).ok())
+        .and_then(|url| url.host_str().map(str::to_lowercase));
+    if download_host
+        .as_deref()
+        .is_some_and(|host| host.contains("baidu.com") || host.contains("bdstatic.com"))
+        || result.detail.contains("Baidu Images")
+    {
+        return Some("https://image.baidu.com/".into());
+    }
+    if download_host.as_deref().is_some_and(|host| {
+        host.contains("google.") || host.contains("gstatic.com") || host.contains("ggpht.com")
+    }) || result.detail.contains("Google Images")
+    {
+        return Some("https://www.google.com/".into());
+    }
+    if !result.page_url.is_empty() {
+        return Some(result.page_url.clone());
+    }
+    None
+}
+
+fn download_candidates_for_asset(result: &SearchResult, primary: &Url) -> Vec<Url> {
+    let mut urls = vec![primary.clone()];
+    if let Some(alternates) = &result.alternate_download_urls {
+        for alternate in alternates {
+            if let Ok(url) = Url::parse(alternate) {
+                if !urls
+                    .iter()
+                    .any(|existing| existing.as_str() == url.as_str())
+                {
+                    urls.push(url);
+                }
+            }
+        }
+    }
+    // Some broken hosts fail HTTPS handshake but still answer poorly on HTTP;
+    // keep HTTPS first, then try HTTP as a last resort for each candidate.
+    let mut expanded = Vec::new();
+    for url in urls {
+        expanded.push(url.clone());
+        if url.scheme() == "https" {
+            let mut http = url;
+            if http.set_scheme("http").is_ok()
+                && !expanded
+                    .iter()
+                    .any(|existing| existing.as_str() == http.as_str())
+            {
+                expanded.push(http);
+            }
+        }
+    }
+    expanded
+}
+
+async fn fetch_first_working_asset(
+    client: &Client,
+    candidates: &[Url],
+    referer: Option<&str>,
+) -> Result<(Vec<u8>, Option<String>, Url), String> {
+    let mut errors = Vec::new();
+    for candidate in candidates {
+        let attempt_referer = referer.or_else(|| {
+            candidate.host_str().and_then(|host| {
+                let host = host.to_lowercase();
+                if host.contains("baidu.com") || host.contains("bdstatic.com") {
+                    Some("https://image.baidu.com/")
+                } else if host.contains("google.") || host.contains("gstatic.com") {
+                    Some("https://www.google.com/")
+                } else {
+                    None
+                }
+            })
+        });
+        match fetch_asset_bytes(client, candidate, attempt_referer).await {
+            Ok((bytes, content_type)) => return Ok((bytes, content_type, candidate.clone())),
+            Err(error) => errors.push(format!("{} → {error}", candidate.as_str())),
+        }
+    }
+    let summary = errors.into_iter().take(2).collect::<Vec<_>>().join(" · ");
+    Err(
+        if summary.contains("handshake")
+            || summary.contains("error sending request")
+            || summary.contains("ssl")
+            || summary.contains("tls")
+        {
+            "This image host couldn’t be reached (TLS/network). Try another preview — the Baidu/Google thumbnail is tried automatically when available.".into()
+        } else if summary.contains("404") {
+            "This image link is no longer available (404). Try another preview.".into()
+        } else {
+            format!("Couldn't download this image. {summary}")
+        },
+    )
+}
+
+async fn fetch_asset_bytes(
+    client: &Client,
+    asset_url: &Url,
+    referer: Option<&str>,
+) -> Result<(Vec<u8>, Option<String>), String> {
+    let mut request = client
+        .get(asset_url.clone())
+        .header(
+            reqwest::header::ACCEPT,
+            "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        )
+        .header(reqwest::header::ACCEPT_LANGUAGE, "zh-CN,zh;q=0.9,en;q=0.8");
+    if let Some(referer) = referer {
+        request = request.header(reqwest::header::REFERER, referer);
+    }
+    let response = request.send().await.map_err(|error| error.to_string())?;
+    if response.status() == reqwest::StatusCode::FORBIDDEN {
+        return Err(
+            "This image host blocked direct saving (403). Try Open, or pick another preview."
+                .into(),
+        );
+    }
+    let response = response
+        .error_for_status()
+        .map_err(|error| error.to_string())?;
+    if response
+        .content_length()
+        .is_some_and(|length| length > MAX_FILE_SIZE)
+    {
+        return Err("A sheet file exceeded the 100 MB limit.".into());
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|error| error.to_string())?
+        .to_vec();
+    Ok((bytes, content_type))
 }
 
 pub fn extract_jianpujia_assets(html: &str, page_url: &Url, instrument: &str) -> Vec<Url> {
@@ -210,6 +352,7 @@ mod tests {
             page_url: page_url.into(),
             format: None,
             download_kind: Some("jianpujia-guitar".into()),
+            alternate_download_urls: None,
             download_url: Some(page_url.into()),
         };
         let client = Client::builder()
