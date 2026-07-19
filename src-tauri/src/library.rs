@@ -43,7 +43,9 @@ pub fn delete_song_folder(root: String, directory_paths: Vec<String>) -> Result<
         }
         let candidate = validated_library_path(&root, Path::new(&directory_path))?;
         if !is_deletable_library_folder(&root, &candidate) {
-            return Err("Refusing to delete a folder outside the library song/source layout.".into());
+            return Err(
+                "Refusing to delete a folder outside the library song/source layout.".into(),
+            );
         }
         if let Some(parent) = candidate.parent().map(Path::to_path_buf) {
             if parent != root {
@@ -535,7 +537,9 @@ mod tests {
     fn groups_legacy_flat_folders_under_the_same_song() {
         let temporary = tempfile::tempdir().unwrap();
         let one = temporary.path().join("下一次爱情来的时候 — www.jianpu.cn");
-        let two = temporary.path().join("下一次爱情来的时候 — www.siyi007.com");
+        let two = temporary
+            .path()
+            .join("下一次爱情来的时候 — www.siyi007.com");
         let numbered = temporary
             .path()
             .join("下一次爱情来的时候 — www.jianpu.cn (6)");
@@ -588,12 +592,18 @@ mod tests {
     #[test]
     fn finds_legacy_and_hierarchical_source_folders() {
         let temporary = tempfile::tempdir().unwrap();
-        let legacy = temporary.path().join("下一次爱情来的时候 — www.jianpu.cn (6)");
+        let legacy = temporary
+            .path()
+            .join("下一次爱情来的时候 — www.jianpu.cn (6)");
         fs::create_dir(&legacy).unwrap();
         fs::write(legacy.join("Sheet.png"), b"sheet").unwrap();
 
-        let found =
-            existing_download_directories(temporary.path(), "下一次爱情来的时候", "", "www.jianpu.cn");
+        let found = existing_download_directories(
+            temporary.path(),
+            "下一次爱情来的时候",
+            "",
+            "www.jianpu.cn",
+        );
         assert_eq!(found, vec![legacy.clone()]);
 
         let hierarchical =

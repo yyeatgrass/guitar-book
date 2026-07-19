@@ -49,8 +49,7 @@ pub async fn download_sheet(
         return Err("No downloadable sheet files were found on this page.".into());
     }
 
-    let directory =
-        new_download_directory(library_root, &song, &artist, &result.source_name)?;
+    let directory = new_download_directory(library_root, &song, &artist, &result.source_name)?;
     let referer = download_referer(&result);
     let mut saved_files = Vec::new();
     for (index, asset_url) in assets.iter().enumerate() {
